@@ -1,20 +1,28 @@
 #!/bin/zsh
 DAY_DIR="$HOME/Documents/standups/$(date +%Y-%m-%d)"
-PID_FILE="$DAY_DIR/standup.pid"
+LATEST_FILE="$DAY_DIR/latest"
 
-if [ ! -f "$PID_FILE" ]; then
-    echo "No recording in progress."
+if [ ! -f "$LATEST_FILE" ]; then
+    echo "No recording session found today."
     exit 0
 fi
 
-MAIN_PID=$(cat "$PID_FILE")
+SESSION_DIR=$(cat "$LATEST_FILE")
 
-if ! kill -0 "$MAIN_PID" 2>/dev/null; then
-    echo "Recording process ($MAIN_PID) is no longer running. Cleaning up PID file."
-    rm -f "$PID_FILE"
+STOPPED=0
+for pid_file in "$SESSION_DIR/mic.pid" "$SESSION_DIR/sys.pid"; do
+    if [ -f "$pid_file" ]; then
+        PID=$(cat "$pid_file")
+        if kill -0 "$PID" 2>/dev/null; then
+            kill -INT "$PID" 2>/dev/null && echo "Stopped recording (PID $PID)"
+            STOPPED=$((STOPPED + 1))
+        fi
+    fi
+done
+
+if [ "$STOPPED" -eq 0 ]; then
+    echo "No active recording processes found."
     exit 0
 fi
 
-pkill -INT -P "$MAIN_PID" ffmpeg 2>/dev/null
-
-echo "Stop signal sent. Recording will finalize, then transcription will begin automatically."
+echo "Stop signal sent. Recordings will merge, then transcription begins automatically."
